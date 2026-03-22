@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Netflix SQL Analysis — README</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #E50914;
+    --red-glow: rgba(229,9,20,0.18);
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface2: #181818;
+    --border: rgba(255,255,255,0.07);
+    --text: #e8e8e8;
+    --muted: #888;
+    --code-bg: #0e0e0e;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: .4;
+  }
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 28px 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* HERO */
+  .hero {
+    padding: 60px 0 44px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+    position: relative;
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: -1px; left: 0;
+    width: 120px; height: 2px;
+    background: var(--red);
+  }
+  .live-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(229,9,20,0.10);
+    border: 1px solid rgba(229,9,20,0.28);
+    color: var(--red);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    padding: 5px 13px;
+    border-radius: 2px;
+    margin-bottom: 22px;
+  }
+  .live-badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--red);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .hero h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(46px, 8vw, 80px);
+    letter-spacing: 0.03em;
+    line-height: 0.95;
+    color: #fff;
+  }
+  .hero h1 span { color: var(--red); }
+  .hero-sub {
+    margin-top: 16px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 300;
+    max-width: 580px;
+    line-height: 1.65;
+  }
+
+  /* BADGE ROW */
+  .badges-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 26px;
+  }
+  .gh-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 5px 12px;
+    border-radius: 3px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: #aaa;
+    text-decoration: none;
+    transition: border-color .2s, color .2s;
+  }
+  .gh-badge:hover { border-color: var(--red); color: var(--red); }
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-blue   { background: #61afef; }
+  .dot-green  { background: #98c379; }
+  .dot-yellow { background: #e5c07b; }
+  .dot-red    { background: var(--red); }
+  .dot-purple { background: #c678dd; }
+  .dot-cyan   { background: #56b6c2; }
+
+  /* TOC */
+  .toc {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--red);
+    padding: 20px 24px;
+    margin-bottom: 50px;
+    border-radius: 0 4px 4px 0;
+  }
+  .toc-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10.5px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 14px;
+  }
+  .toc ul {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 5px 20px;
+  }
+  .toc ul li a {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: #777;
+    text-decoration: none;
+    transition: color .2s;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .toc ul li a::before { content: '→'; color: var(--red); font-size: 11px; }
+  .toc ul li a:hover { color: #ddd; }
+
+  /* SECTIONS */
+  .section { margin-bottom: 52px; }
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .section h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 26px;
+    letter-spacing: .05em;
+    color: #fff;
+    margin-bottom: 18px;
+  }
+  .section p { color: #aaa; font-size: 14.5px; line-height: 1.75; }
+
+  /* OBJECTIVE GRID */
+  .obj-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 11px;
+    margin-top: 8px;
+  }
+  .obj-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--red);
+    padding: 14px 16px;
+    border-radius: 0 4px 4px 0;
+    font-size: 13.5px;
+    color: #bbb;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    transition: background .2s;
+  }
+  .obj-card:hover { background: var(--surface2); }
+  .obj-icon { font-size: 15px; flex-shrink: 0; margin-top: 2px; }
+
+  /* SKILLS GRID */
+  .skills-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 11px;
+    margin-top: 8px;
+  }
+  .skill-chip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 13px 16px;
+    border-radius: 4px;
+    font-size: 13px;
+    color: #bbb;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: border-color .2s, background .2s;
+  }
+  .skill-chip:hover { border-color: rgba(229,9,20,0.3); background: var(--surface2); }
+  .skill-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--red);
+    flex-shrink: 0;
+    opacity: .7;
+  }
+
+  /* CODE BLOCKS */
+  .schema-box {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--red);
+    padding: 22px 26px;
+    overflow-x: auto;
+    position: relative;
+    border-radius: 0 0 4px 4px;
+  }
+  .schema-box.plain {
+    border-top: 1px solid var(--border);
+    margin-top: 10px;
+  }
+  .file-tag {
+    position: absolute;
+    top: -1px; right: 22px;
+    background: var(--red);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: #fff;
+    padding: 2px 10px;
+    letter-spacing: .1em;
+  }
+  pre, code {
+    font-family: 'DM Mono', monospace;
+    font-size: 12.5px;
+    line-height: 1.8;
+  }
+  .kw   { color: #e06c75; }
+  .fn   { color: #61afef; }
+  .str  { color: #98c379; }
+  .type { color: #e5c07b; }
+  .cm   { color: #5c6370; font-style: italic; }
+  .num  { color: #d19a66; }
+
+  /* SETUP */
+  .setup-steps { display: flex; flex-direction: column; gap: 16px; margin-top: 8px; }
+  .setup-step { display: flex; gap: 16px; align-items: flex-start; }
+  .step-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 30px;
+    color: rgba(229,9,20,0.28);
+    line-height: 1;
+    min-width: 30px;
+    flex-shrink: 0;
+  }
+  .step-body { flex: 1; }
+  .step-title { font-size: 14px; font-weight: 600; color: #ddd; margin-bottom: 5px; }
+  .step-desc { font-size: 13px; color: #888; }
+  .inline-code {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 1px 7px;
+    border-radius: 3px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: #98c379;
+  }
+  .repo-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 10px 18px;
+    border-radius: 3px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: #aaa;
+    text-decoration: none;
+    margin-top: 10px;
+    transition: border-color .2s, color .2s;
+  }
+  .repo-link:hover { border-color: var(--red); color: var(--red); }
+
+  /* QUERY CARDS */
+  .query-list { display: flex; flex-direction: column; gap: 16px; }
+  .query-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .query-card:hover {
+    border-color: rgba(229,9,20,0.3);
+    box-shadow: 0 0 22px var(--red-glow);
+  }
+  .query-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 18px;
+    cursor: pointer;
+    user-select: none;
+    transition: background .15s;
+  }
+  .query-card.open .query-header {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+  .q-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    color: var(--red);
+    min-width: 30px;
+  }
+  .q-title { flex: 1; font-size: 14px; font-weight: 500; color: #ddd; }
+  .q-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: #4a4a4a;
+    font-style: italic;
+  }
+  @media(max-width:600px){ .q-tag { display: none; } }
+  .toggle-icon {
+    color: var(--muted);
+    font-size: 20px;
+    font-family: 'DM Mono', monospace;
+    line-height: 1;
+    transition: transform .25s, color .2s;
+  }
+  .query-card.open .toggle-icon { transform: rotate(45deg); color: var(--red); }
+  .query-body { display: none; }
+  .query-card.open .query-body { display: block; }
+  .objective-strip {
+    background: rgba(229,9,20,0.05);
+    border-bottom: 1px solid var(--border);
+    padding: 9px 18px;
+    font-size: 12.5px;
+    color: #999;
+  }
+  .objective-strip strong { color: var(--red); font-weight: 500; }
+  .code-block {
+    background: var(--code-bg);
+    padding: 18px 20px;
+    overflow-x: auto;
+  }
+
+  /* INSIGHTS */
+  .insights-list { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+  .insight-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 13px 18px;
+    border-radius: 4px;
+    font-size: 13.5px;
+    color: #bbb;
+    transition: border-color .2s;
+  }
+  .insight-row:hover { border-color: rgba(229,9,20,0.25); }
+  .insight-icon { font-size: 17px; flex-shrink: 0; }
+
+  /* FUTURE */
+  .future-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 12px;
+    margin-top: 10px;
+  }
+  .future-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 18px;
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+    transition: border-color .2s;
+  }
+  .future-card:hover { border-color: rgba(229,9,20,0.3); }
+  .future-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--red);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .3s;
+  }
+  .future-card:hover::before { transform: scaleX(1); }
+  .future-icon { font-size: 20px; margin-bottom: 8px; }
+  .future-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--red);
+    text-transform: uppercase;
+    letter-spacing: .09em;
+    margin-bottom: 5px;
+  }
+  .future-desc { font-size: 12.5px; color: #777; line-height: 1.55; }
+
+  /* CONNECT */
+  .connect-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+  .connect-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 16px 20px;
+    border-radius: 4px;
+    text-decoration: none;
+    transition: border-color .2s, background .2s;
+    flex: 1;
+    min-width: 200px;
+  }
+  .connect-card:hover { border-color: var(--red); background: var(--surface2); }
+  .connect-icon {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .icon-gh { background: rgba(255,255,255,0.07); }
+  .icon-li { background: rgba(10,102,194,0.18); }
+  .connect-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: #555;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    margin-bottom: 3px;
+  }
+  .connect-handle { font-size: 13.5px; color: #ccc; font-weight: 500; }
+
+  /* DATASET LINK */
+  .dataset-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 12px 20px;
+    border-radius: 4px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: #bbb;
+    text-decoration: none;
+    transition: border-color .2s, color .2s;
+    margin-top: 12px;
+  }
+  .dataset-link:hover { border-color: var(--red); color: var(--red); }
+
+  hr.styled { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
+
+  .footer {
+    border-top: 1px solid var(--border);
+    padding: 26px 0 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .footer-brand {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    letter-spacing: .1em;
+    color: var(--red);
+  }
+  .footer-note {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: #444;
+    letter-spacing: .06em;
+  }
+
+  @media(max-width:560px){
+    .hero h1 { font-size: 44px; }
+    .connect-card { min-width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HERO -->
+  <header class="hero" id="top">
+    <div class="live-badge">SQL Data Analysis Project</div>
+    <h1><span>Netflix</span><br>Content Intelligence</h1>
+    <p class="hero-sub">A comprehensive SQL-based dissection of Netflix's Movies and TV Shows catalogue — uncovering ratings patterns, regional content strategies, actor-level analytics, and genre landscapes.</p>
+    <div class="badges-row">
+      <span class="gh-badge"><span class="dot dot-blue"></span>SQL · MySQL</span>
+      <span class="gh-badge"><span class="dot dot-green"></span>Level: Intermediate → Advanced</span>
+      <span class="gh-badge"><span class="dot dot-yellow"></span>15 Business Queries</span>
+      <span class="gh-badge"><span class="dot dot-red"></span>Kaggle Dataset</span>
+      <span class="gh-badge"><span class="dot dot-purple"></span>Window Functions · CTEs</span>
+      <span class="gh-badge"><span class="dot dot-cyan"></span>JSON_TABLE · String Parsing</span>
+    </div>
+  </header>
+
+  <!-- TOC -->
+  <nav class="toc">
+    <div class="toc-title">📋 Table of Contents</div>
+    <ul>
+      <li><a href="#overview">Project Overview</a></li>
+      <li><a href="#objectives">Objectives</a></li>
+      <li><a href="#skills">Skills Demonstrated</a></li>
+      <li><a href="#schema">Database Schema</a></li>
+      <li><a href="#setup">How to Run</a></li>
+      <li><a href="#queries">15 SQL Queries</a></li>
+      <li><a href="#insights">Key Insights</a></li>
+      <li><a href="#future">Future Improvements</a></li>
+      <li><a href="#connect">Connect With Me</a></li>
+    </ul>
+  </nav>
+
+  <!-- OVERVIEW -->
+  <section class="section" id="overview">
+    <div class="section-label">01 — Overview</div>
+    <h2>📌 Project Overview</h2>
+    <p>This project focuses on analyzing the <strong style="color:#ddd;">Netflix Movies and TV Shows</strong> dataset using SQL to extract meaningful insights and solve real-world business problems. The analysis covers content distribution, trends, genre insights, and actor-level analytics — helping understand Netflix's content strategy and regional investment patterns.</p>
+  </section>
+
+  <!-- OBJECTIVES -->
+  <section class="section" id="objectives">
+    <div class="section-label">02 — Objectives</div>
+    <h2>🎯 Objectives</h2>
+    <div class="obj-grid">
+      <div class="obj-card"><span class="obj-icon">📊</span>Analyze distribution of Movies vs. TV Shows</div>
+      <div class="obj-card"><span class="obj-icon">⭐</span>Identify most common ratings per content type</div>
+      <div class="obj-card"><span class="obj-icon">📅</span>Explore content trends by year and country</div>
+      <div class="obj-card"><span class="obj-icon">🎭</span>Analyze top actors, directors, and genres</div>
+      <div class="obj-card"><span class="obj-icon">🔍</span>Categorize content using keyword signals</div>
+      <div class="obj-card"><span class="obj-icon">🌍</span>Surface regional content production insights</div>
+    </div>
+  </section>
+
+  <!-- SKILLS -->
+  <section class="section" id="skills">
+    <div class="section-label">03 — Skills</div>
+    <h2>🧠 Skills Demonstrated</h2>
+    <div class="skills-grid">
+      <div class="skill-chip"><span class="skill-dot"></span>SQL (Intermediate Level)</div>
+      <div class="skill-chip"><span class="skill-dot"></span>Data Cleaning &amp; Transformation</div>
+      <div class="skill-chip"><span class="skill-dot"></span>String Functions &amp; Parsing</div>
+      <div class="skill-chip"><span class="skill-dot"></span>Window Functions — RANK()</div>
+      <div class="skill-chip"><span class="skill-dot"></span>CTE — Common Table Expressions</div>
+      <div class="skill-chip"><span class="skill-dot"></span>JSON_TABLE — Advanced SQL</div>
+      <div class="skill-chip"><span class="skill-dot"></span>Business Problem Solving</div>
+      <div class="skill-chip"><span class="skill-dot"></span>Data Analysis &amp; Insights</div>
+    </div>
+  </section>
+
+  <!-- SCHEMA -->
+  <section class="section" id="schema">
+    <div class="section-label">04 — Database Schema</div>
+    <h2>🏗️ Database Schema</h2>
+    <p style="margin-bottom:16px;">The table below is the backbone of all 15 queries. <code class="inline-code">TEXT</code> is used for unbounded columns like <code class="inline-code">cast</code> and <code class="inline-code">description</code> to handle large entries without truncation.</p>
+    <div class="schema-box">
+      <span class="file-tag">schema.sql</span>
+      <pre><code><span class="kw">CREATE TABLE</span> <span class="fn">netflex</span> (
+    show_id      <span class="type">VARCHAR</span>(<span class="num">10</span>),
+    type         <span class="type">VARCHAR</span>(<span class="num">10</span>),
+    title        <span class="type">VARCHAR</span>(<span class="num">250</span>),
+    director     <span class="type">VARCHAR</span>(<span class="num">550</span>),
+    cast         <span class="type">TEXT</span>,
+    country      <span class="type">VARCHAR</span>(<span class="num">550</span>),
+    date_added   <span class="type">VARCHAR</span>(<span class="num">55</span>),
+    release_year <span class="type">INT</span>,
+    rating       <span class="type">VARCHAR</span>(<span class="num">15</span>),
+    duration     <span class="type">VARCHAR</span>(<span class="num">15</span>),
+    listed_in    <span class="type">VARCHAR</span>(<span class="num">250</span>),
+    description  <span class="type">TEXT</span>
+);</code></pre>
+    </div>
+    <a class="dataset-link" href="https://www.kaggle.com/datasets/shivamb/netflix-shows" target="_blank">
+      ⬇ Download Dataset — Kaggle: shivamb/netflix-shows
+    </a>
+  </section>
+
+  <!-- SETUP -->
+  <section class="section" id="setup">
+    <div class="section-label">05 — Setup</div>
+    <h2>🚀 How to Run the Project</h2>
+    <div class="setup-steps">
+
+      <div class="setup-step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <div class="step-title">Clone the Repository</div>
+          <div class="schema-box plain"><pre><code>git clone https://github.com/mr-deepak-kp/Netflix_sql_project.git</code></pre></div>
+          <a class="repo-link" href="https://github.com/mr-deepak-kp/Netflix_sql_project" target="_blank">
+            👉 Open Repository on GitHub
+          </a>
+        </div>
+      </div>
+
+      <div class="setup-step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <div class="step-title">Download the Kaggle Dataset</div>
+          <div class="step-desc">Get the CSV from <a href="https://www.kaggle.com/datasets/shivamb/netflix-shows" target="_blank" style="color:var(--red);text-decoration:none;">kaggle.com/datasets/shivamb/netflix-shows</a> and save it to your local directory.</div>
+        </div>
+      </div>
+
+      <div class="setup-step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <div class="step-title">Create the Database &amp; Table</div>
+          <div class="step-desc">Run the schema SQL above. Use <span class="inline-code">netflix_data_analysis</span> as the database name.</div>
+        </div>
+      </div>
+
+      <div class="setup-step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <div class="step-title">Import CSV via Normal CMD ⚠️</div>
+          <div class="step-desc" style="margin-bottom:10px;">Use <strong style="color:#ddd;">Windows CMD</strong> — not MySQL 8.0 Client shortcut. The shortcut does not support <span class="inline-code">--local-infile=1</span>; CMD gives full flag control.</div>
+          <div class="schema-box plain"><pre><code><span class="cm">-- Login via CMD: mysql -u root -p --local-infile=1</span>
+<span class="kw">USE</span> netflix_data_analysis;
+
+<span class="kw">LOAD DATA LOCAL INFILE</span> <span class="str">'C:/path/to/netflix_titles.csv'</span>
+<span class="kw">INTO TABLE</span> netflex
+<span class="kw">FIELDS TERMINATED BY</span> <span class="str">','</span>
+<span class="kw">OPTIONALLY ENCLOSED BY</span> <span class="str">'"'</span>
+<span class="kw">LINES TERMINATED BY</span> <span class="str">'\n'</span>
+<span class="kw">IGNORE</span> <span class="num">1</span> <span class="kw">ROWS</span>;</code></pre></div>
+        </div>
+      </div>
+
+      <div class="setup-step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+          <div class="step-title">Run the Analysis Queries</div>
+          <div class="step-desc">Execute all 15 queries from the section below. Each is self-contained and independently runnable.</div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- QUERIES -->
+  <section class="section" id="queries">
+    <div class="section-label">06 — Business Problems &amp; Solutions</div>
+    <h2>📋 15 SQL Queries</h2>
+    <p style="margin-bottom:20px;color:#777;font-size:13.5px;">Click any card to expand the solution and objective.</p>
+
+    <div class="query-list">
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">01</div>
+          <div class="q-title">Count Movies vs. TV Shows</div>
+          <div class="q-tag">GROUP BY · COUNT</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> Determine the distribution of content types on Netflix.</div>
+          <div class="code-block"><pre><code><span class="kw">SELECT</span> 
+    type,
+    <span class="fn">COUNT</span>(*) <span class="kw">AS</span> total
+<span class="kw">FROM</span> netflex
+<span class="kw">GROUP BY</span> type;</code></pre></div>
+        </div>
+      </div>
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">02</div>
+          <div class="q-title">Most Common Rating per Content Type</div>
+          <div class="q-tag">CTE · RANK() Window Function</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> Identify the most frequently occurring rating for each content type.</div>
+          <div class="code-block"><pre><code><span class="kw">WITH</span> RatingCounts <span class="kw">AS</span> (
+    <span class="kw">SELECT</span> 
+        type, rating,
+        <span class="fn">COUNT</span>(*) <span class="kw">AS</span> rating_count
+    <span class="kw">FROM</span> netflex
+    <span class="kw">GROUP BY</span> type, rating
+),
+RankedRatings <span class="kw">AS</span> (
+    <span class="kw">SELECT</span> 
+        type, rating, rating_count,
+        <span class="fn">RANK</span>() <span class="kw">OVER</span> (
+            <span class="kw">PARTITION BY</span> type 
+            <span class="kw">ORDER BY</span> rating_count <span class="kw">DESC</span>
+        ) <span class="kw">AS</span> rnk
+    <span class="kw">FROM</span> RatingCounts
+)
+<span class="kw">SELECT</span> type, rating <span class="kw">AS</span> most_frequent_rating
+<span class="kw">FROM</span> RankedRatings
+<span class="kw">WHERE</span> rnk = <span class="num">1</span>;</code></pre></div>
+        </div>
+      </div>
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">03</div>
+          <div class="q-title">All Movies Released in 2020</div>
+          <div class="q-tag">WHERE · Year Filter</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> Retrieve all movies released in a specific year.</div>
+          <div class="code-block"><pre><code><span class="kw">SELECT</span> * 
+<span class="kw">FROM</span> netflex
+<span class="kw">WHERE</span> release_year = <span class="num">2020</span>;</code></pre></div>
+        </div>
+      </div>
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">04</div>
+          <div class="q-title">Top 5 Countries by Content Volume</div>
+          <div class="q-tag">SUBSTRING_INDEX · String Parsing</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> Identify the 5 countries with the highest number of Netflix titles.</div>
+          <div class="code-block"><pre><code><span class="kw">SELECT</span> 
+    <span class="fn">TRIM</span>(<span class="fn">SUBSTRING_INDEX</span>(country, <span class="str">','</span>, <span class="num">1</span>)) <span class="kw">AS</span> country,
+    <span class="fn">COUNT</span>(show_id) <span class="kw">AS</span> total_content
+<span class="kw">FROM</span> netflex
+<span class="kw">WHERE</span> country <span class="kw">IS NOT NULL</span>
+  <span class="kw">AND</span> country != <span class="str">''</span>
+<span class="kw">GROUP BY</span> <span class="fn">TRIM</span>(<span class="fn">SUBSTRING_INDEX</span>(country, <span class="str">','</span>, <span class="num">1</span>))
+<span class="kw">ORDER BY</span> total_content <span class="kw">DESC</span>
+<span class="kw">LIMIT</span> <span class="num">5</span>;</code></pre></div>
+        </div>
+      </div>
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">05</div>
+          <div class="q-title">Identify the Longest Movie</div>
+          <div class="q-tag">MAX · Duration Extraction</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> Find the movie with the longest runtime in the dataset.</div>
+          <div class="code-block"><pre><code><span class="kw">SELECT</span> 
+    title,
+    <span class="fn">MAX</span>(duration) <span class="kw">AS</span> longest_movie
+<span class="kw">FROM</span> netflex
+<span class="kw">WHERE</span> duration <span class="kw">IS NOT NULL</span>
+  <span class="kw">AND</span> duration != <span class="str">''</span>
+<span class="kw">GROUP BY</span> title
+<span class="kw">ORDER BY</span> longest_movie <span class="kw">DESC</span>;</code></pre></div>
+        </div>
+      </div>
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">06</div>
+          <div class="q-title">Content Added in the Last 5 Years</div>
+          <div class="q-tag">STR_TO_DATE · INTERVAL</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> Retrieve all titles added to Netflix within the past 5 years.</div>
+          <div class="code-block"><pre><code><span class="kw">SELECT</span> *
+<span class="kw">FROM</span> netflex 
+<span class="kw">WHERE</span> <span class="fn">STR_TO_DATE</span>(date_added, <span class="str">'%M %d, %Y'</span>) 
+      >= <span class="fn">CURRENT_DATE</span>() - <span class="kw">INTERVAL</span> <span class="num">5</span> <span class="kw">YEAR</span>;</code></pre></div>
+        </div>
+      </div>
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">07</div>
+          <div class="q-title">All Content by Director 'Rajiv Chilaka'</div>
+          <div class="q-tag">LIKE Pattern Matching</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> List all content directed by Rajiv Chilaka. LIKE handles co-direction entries gracefully.</div>
+          <div class="code-block"><pre><code><span class="kw">SELECT</span> *
+<span class="kw">FROM</span> netflex
+<span class="kw">WHERE</span> director <span class="kw">LIKE</span> <span class="str">'%Rajiv Chilaka%'</span>;
+
+<span class="cm">-- Preferred over exact '=' — captures co-directed entries</span></code></pre></div>
+        </div>
+      </div>
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">08</div>
+          <div class="q-title">TV Shows with More Than 5 Seasons</div>
+          <div class="q-tag">CAST · Numeric Extraction</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> Identify all long-running TV shows exceeding 5 seasons.</div>
+          <div class="code-block"><pre><code><span class="kw">SELECT</span> *
+<span class="kw">FROM</span> netflex
+<span class="kw">WHERE</span> type = <span class="str">'TV Show'</span>
+  <span class="kw">AND</span> <span class="fn">CAST</span>(
+        <span class="fn">SUBSTRING_INDEX</span>(duration, <span class="str">' '</span>, <span class="num">1</span>) <span class="kw">AS</span> <span class="type">UNSIGNED</span>
+      ) > <span class="num">5</span>;</code></pre></div>
+        </div>
+      </div>
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">09</div>
+          <div class="q-title">Content Count per Genre</div>
+          <div class="q-tag">JSON_TABLE · Multi-value Split</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> Count titles per genre. JSON_TABLE explodes comma-separated genre values into individual rows.</div>
+          <div class="code-block"><pre><code><span class="kw">SELECT</span> 
+    <span class="fn">TRIM</span>(genre) <span class="kw">AS</span> genre,
+    <span class="fn">COUNT</span>(*) <span class="kw">AS</span> total_content
+<span class="kw">FROM</span> netflex,
+<span class="fn">JSON_TABLE</span>(
+    <span class="fn">CONCAT</span>(<span class="str">'["'</span>, <span class="fn">REPLACE</span>(listed_in, <span class="str">', '</span>, <span class="str">'","'</span>), <span class="str">'"]'</span>),
+    <span class="str">'$[*]'</span> <span class="kw">COLUMNS</span> (genre <span class="type">VARCHAR</span>(<span class="num">100</span>) <span class="kw">PATH</span> <span class="str">'$'</span>)
+) <span class="kw">AS</span> jt
+<span class="kw">GROUP BY</span> <span class="fn">TRIM</span>(genre)
+<span class="kw">ORDER BY</span> total_content <span class="kw">DESC</span>;</code></pre></div>
+        </div>
+      </div>
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">10</div>
+          <div class="q-title">Top 5 Years — Avg. Indian Content Releases</div>
+          <div class="q-tag">Subquery · Percentage Calc</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> Rank years by the average share of Indian content released on Netflix.</div>
+          <div class="code-block"><pre><code><span class="kw">SELECT</span> 
+    country,
+    release_year,
+    <span class="fn">COUNT</span>(show_id) <span class="kw">AS</span> total_release,
+    <span class="fn">ROUND</span>(
+        <span class="fn">COUNT</span>(show_id) /
+        (<span class="kw">SELECT</span> <span class="fn">COUNT</span>(show_id) <span class="kw">FROM</span> netflex 
+         <span class="kw">WHERE</span> country = <span class="str">'India'</span>) * <span class="num">100</span>
+    , <span class="num">2</span>) <span class="kw">AS</span> avg_release
+<span class="kw">FROM</span> netflex
+<span class="kw">WHERE</span> country = <span class="str">'India'</span>
+<span class="kw">GROUP BY</span> country, release_year
+<span class="kw">ORDER BY</span> avg_release <span class="kw">DESC</span>
+<span class="kw">LIMIT</span> <span class="num">5</span>;</code></pre></div>
+        </div>
+      </div>
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">11</div>
+          <div class="q-title">All Documentary Movies</div>
+          <div class="q-tag">Genre Filter · LIKE</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> Retrieve all movies listed under the Documentaries genre.</div>
+          <div class="code-block"><pre><code><span class="kw">SELECT</span> * 
+<span class="kw">FROM</span> netflex
+<span class="kw">WHERE</span> listed_in <span class="kw">LIKE</span> <span class="str">'%Documentaries%'</span>;</code></pre></div>
+        </div>
+      </div>
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">12</div>
+          <div class="q-title">Content Without a Director</div>
+          <div class="q-tag">NULL Identification</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> List all content entries where the director field is missing.</div>
+          <div class="code-block"><pre><code><span class="kw">SELECT</span> * 
+<span class="kw">FROM</span> netflex
+<span class="kw">WHERE</span> director <span class="kw">IS NULL</span>;</code></pre></div>
+        </div>
+      </div>
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">13</div>
+          <div class="q-title">Salman Khan Movies — Last 15 Years</div>
+          <div class="q-tag">Cast Search · CURDATE()</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> Count movies featuring Salman Khan released in the last 15 years.</div>
+          <div class="code-block"><pre><code><span class="kw">SELECT</span> * 
+<span class="kw">FROM</span> netflex
+<span class="kw">WHERE</span> 
+    cast <span class="kw">LIKE</span> <span class="str">'%Salman Khan%'</span>
+    <span class="kw">AND</span> release_year > <span class="fn">YEAR</span>(<span class="fn">CURDATE</span>()) - <span class="num">15</span>;</code></pre></div>
+        </div>
+      </div>
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">14</div>
+          <div class="q-title">Top 10 Actors in Indian Productions</div>
+          <div class="q-tag">JOIN Numbers Table · String Split</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> Surface the top 10 actors with the most appearances in Indian Netflix content.</div>
+          <div class="code-block"><pre><code><span class="kw">SELECT</span> 
+    <span class="fn">TRIM</span>(<span class="fn">SUBSTRING_INDEX</span>(
+        <span class="fn">SUBSTRING_INDEX</span>(cast, <span class="str">','</span>, n), <span class="str">','</span>, -<span class="num">1</span>
+    )) <span class="kw">AS</span> actor,
+    <span class="fn">COUNT</span>(*) <span class="kw">AS</span> total_content
+<span class="kw">FROM</span> netflex
+<span class="kw">JOIN</span> (
+    <span class="kw">SELECT</span> <span class="num">1</span> n <span class="kw">UNION SELECT</span> <span class="num">2</span> <span class="kw">UNION SELECT</span> <span class="num">3</span>
+    <span class="kw">UNION SELECT</span> <span class="num">4</span> <span class="kw">UNION SELECT</span> <span class="num">5</span>
+) n <span class="kw">ON</span> n <= <span class="fn">LENGTH</span>(cast) 
+         - <span class="fn">LENGTH</span>(<span class="fn">REPLACE</span>(cast,<span class="str">','</span>,<span class="str">''</span>)) + <span class="num">1</span>
+<span class="kw">WHERE</span> country = <span class="str">'India'</span>
+  <span class="kw">AND</span> cast <span class="kw">IS NOT NULL</span>
+<span class="kw">GROUP BY</span> actor
+<span class="kw">ORDER BY</span> total_content <span class="kw">DESC</span>
+<span class="kw">LIMIT</span> <span class="num">10</span>;</code></pre></div>
+        </div>
+      </div>
+
+      <div class="query-card" onclick="toggle(this)">
+        <div class="query-header">
+          <div class="q-num">15</div>
+          <div class="q-title">Categorize Content — 'Kill' &amp; 'Violence' Keywords</div>
+          <div class="q-tag">CASE Expression · Subquery</div>
+          <div class="toggle-icon">+</div>
+        </div>
+        <div class="query-body">
+          <div class="objective-strip"><strong>Objective:</strong> Label content 'Bad' if the description contains 'kill' or 'violence', otherwise 'Good'. Return counts per category.</div>
+          <div class="code-block"><pre><code><span class="kw">SELECT</span> 
+    category,
+    <span class="fn">COUNT</span>(*) <span class="kw">AS</span> total_content
+<span class="kw">FROM</span> (
+    <span class="kw">SELECT</span> 
+        <span class="kw">CASE</span> 
+            <span class="kw">WHEN</span> description <span class="kw">LIKE</span> <span class="str">'%kill%'</span> 
+              <span class="kw">OR</span>  description <span class="kw">LIKE</span> <span class="str">'%violence%'</span>
+            <span class="kw">THEN</span> <span class="str">'Bad'</span>
+            <span class="kw">ELSE</span> <span class="str">'Good'</span>
+        <span class="kw">END</span> <span class="kw">AS</span> category
+    <span class="kw">FROM</span> netflex
+) <span class="kw">AS</span> categorized_content
+<span class="kw">GROUP BY</span> category
+<span class="kw">ORDER BY</span> total_content <span class="kw">DESC</span>;</code></pre></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- INSIGHTS -->
+  <section class="section" id="insights">
+    <div class="section-label">07 — Findings</div>
+    <h2>📊 Key Insights</h2>
+    <div class="insights-list">
+      <div class="insight-row"><span class="insight-icon">🎬</span>Netflix has a higher proportion of <strong style="color:#ddd;">Movies</strong> compared to TV Shows in the dataset.</div>
+      <div class="insight-row"><span class="insight-icon">⭐</span>Certain ratings dominate specific content types, revealing clear <strong style="color:#ddd;">audience targeting patterns</strong>.</div>
+      <div class="insight-row"><span class="insight-icon">🌍</span><strong style="color:#ddd;">India and the USA</strong> contribute significantly to overall Netflix content production volume.</div>
+      <div class="insight-row"><span class="insight-icon">🎭</span>Popular actors and genres can be effectively identified using <strong style="color:#ddd;">SQL string transformations</strong>.</div>
+      <div class="insight-row"><span class="insight-icon">🔍</span>Keyword-based categorization helps profile <strong style="color:#ddd;">content sensitivity</strong> and tone at scale.</div>
+    </div>
+  </section>
+
+  <!-- FUTURE -->
+  <section class="section" id="future">
+    <div class="section-label">08 — Roadmap</div>
+    <h2>📌 Future Improvements</h2>
+    <div class="future-grid">
+      <div class="future-card">
+        <div class="future-icon">📊</div>
+        <div class="future-title">Dashboard</div>
+        <div class="future-desc">Build an interactive visual dashboard using Power BI or Tableau.</div>
+      </div>
+      <div class="future-card">
+        <div class="future-icon">🤖</div>
+        <div class="future-title">Sentiment Analysis</div>
+        <div class="future-desc">Perform NLP-based sentiment analysis on content descriptions.</div>
+      </div>
+      <div class="future-card">
+        <div class="future-icon">🎯</div>
+        <div class="future-title">Recommendation System</div>
+        <div class="future-desc">Add content-based recommendation logic using similarity scoring.</div>
+      </div>
+      <div class="future-card">
+        <div class="future-icon">⚡</div>
+        <div class="future-title">Query Optimization</div>
+        <div class="future-desc">Optimize heavy queries using proper indexing and execution plans.</div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="styled">
+
+  <!-- CONNECT -->
+  <section class="section" id="connect">
+    <div class="section-label">09 — Connect</div>
+    <h2>🤝 Connect With Me</h2>
+    <p style="margin-bottom:4px;color:#777;font-size:13.5px;">Have feedback, ideas, or want to collaborate? Feel free to reach out!</p>
+    <div class="connect-row">
+      <a class="connect-card" href="https://github.com/mr-deepak-kp" target="_blank">
+        <div class="connect-icon icon-gh">🐙</div>
+        <div>
+          <div class="connect-label">GitHub</div>
+          <div class="connect-handle">mr-deepak-kp</div>
+        </div>
+      </a>
+      <a class="connect-card" href="https://www.linkedin.com/in/deepak-kumar-prasad/" target="_blank">
+        <div class="connect-icon icon-li">💼</div>
+        <div>
+          <div class="connect-label">LinkedIn</div>
+          <div class="connect-handle">deepak-kumar-prasad</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <div class="footer-brand">Netflix × SQL</div>
+    <div class="footer-note">Data Analysis · MySQL · Kaggle · © Deepak Kumar Prasad</div>
+  </footer>
+
+</div>
+<script>
+  function toggle(card) { card.classList.toggle('open'); }
+</script>
+</body>
+</html>
